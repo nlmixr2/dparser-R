@@ -11,7 +11,16 @@ extern "C" {
 #define DPN_TO_PN(_dpn) ((PNode *)(_dpn == NULL ? NULL : (((char *)_dpn) - ((long)sizeof(PNode) - (long)sizeof(D_ParseNode)))))
 #define is_epsilon_PNode(_pn) ((_pn)->parse_node.start_loc.s == (_pn)->parse_node.end)
 
-/* #define TRACK_PNODES 1 */
+/* This header is installed for LinkingTo packages, so the switches the
+   library is built with are set here, not as compiler flags: TRACK_PNODES
+   adds fields to PNode and Parser, and a package built without it reads
+   PNode fields at the wrong offsets. */
+#ifndef USE_FREELISTS
+#define USE_FREELISTS 1
+#endif
+#ifndef TRACK_PNODES
+#define TRACK_PNODES 1
+#endif
 
 struct PNode;
 struct SNode;

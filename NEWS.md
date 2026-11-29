@@ -1,5 +1,13 @@
 # dparser 1.3.1-15
 
+- The installed `parse.h` now sets `USE_FREELISTS` and `TRACK_PNODES`, the
+  switches the library is built with; before, only `src/Makevars` set them.
+  `TRACK_PNODES` adds fields to `PNode` and `Parser`, so a package that
+  included `parse.h` through `LinkingTo` and read `PNode` fields read them 16
+  bytes off; rxode2's syntax-error report crashed R on Windows this way
+  (nlmixr2/rxode2#1903).  A package sees the corrected layout once it is
+  rebuilt against this dparser.
+
 - A quoted string in a regex production (`::=`) that contains `|` or `/`
   is now matched literally.  When such a production is folded into one
   regular expression, `escape_string_for_regex()` escaped `( ) [ ] - ^ *
