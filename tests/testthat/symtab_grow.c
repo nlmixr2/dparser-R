@@ -32,3 +32,22 @@ SEXP symtab_grow(SEXP nSEXP) {
   free_D_Scope(st, 1);
   return Rf_ScalarInteger(found);
 }
+
+/*
+  A failed lookup gives a NULL D_Sym.  current_D_Sym(), update_D_Sym() and
+  update_additional_D_Sym() must return NULL for it instead of
+  dereferencing it, and update_D_Sym() must not enter a new scope.
+*/
+SEXP symtab_null(void) {
+  D_Scope *st = new_D_Scope(NULL), *st0 = st;
+  D_Sym *missing = find_D_Sym(st, "missing", NULL);
+  SEXP ret = PROTECT(Rf_allocVector(LGLSXP, 5));
+  LOGICAL(ret)[0] = missing == NULL;
+  LOGICAL(ret)[1] = current_D_Sym(st, missing) == NULL;
+  LOGICAL(ret)[2] = update_additional_D_Sym(st, missing, sizeof(D_Sym)) == NULL;
+  LOGICAL(ret)[3] = update_D_Sym(missing, &st, sizeof(D_Sym)) == NULL;
+  LOGICAL(ret)[4] = st == st0;
+  free_D_Scope(st0, 1);
+  UNPROTECT(1);
+  return ret;
+}

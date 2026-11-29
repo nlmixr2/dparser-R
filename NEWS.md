@@ -28,6 +28,12 @@
   outside dparser that uses `DPN_TO_PN()` or `PNode` directly must be
   rebuilt (#47).
 
+- `current_D_Sym()`, `update_D_Sym()` and `update_additional_D_Sym()`
+  (and so `UPDATE_D_SYM()`) now return NULL when given a NULL symbol,
+  such as the result of a failed `find_D_Sym()`, instead of crashing;
+  `update_D_Sym()` then leaves the scope unchanged.  Ported from upstream
+  jplevyak/dparser@f3d5f1e (#49).
+
 - A quoted string in a regex production (`::=`) that contains `|` or `/`
   is now matched literally.  When such a production is folded into one
   regular expression, `escape_string_for_regex()` escaped `( ) [ ] - ^ *
