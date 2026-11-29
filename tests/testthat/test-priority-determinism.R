@@ -18,16 +18,44 @@
   unique(lapply(seq_len(n), function(i) .priority_tree(f, text, keep)))
 }
 
-# Parse `text` with `grammar` in a fresh R session and return the tree, so
-# heap layout (and ASLR) differs between the compared parses.
-.priority_tree_fresh <- function(grammar, text, keep) {
+# The library the fresh sessions must put first to load the dparser under
+# test.  Under R CMD check that is the installed package, which .libPaths()
+# already finds, so none is needed.  Under devtools::load_all() it is a source
+# tree, and library(dparser) would load whatever copy is installed, so the
+# source is installed once into a temporary library.  NA if that fails.
+.priority_state <- new.env(parent = emptyenv())
+
+.priority_lib <- function() {
+  path <- getNamespaceInfo("dparser", "path")
+  if (dir.exists(file.path(path, "Meta"))) {
+    return(character(0))
+  }
+  if (is.null(.priority_state$lib)) {
+    lib <- tempfile("dparser-lib")
+    dir.create(lib)
+    status <- system2(
+      file.path(R.home("bin"), "R"),
+      c("CMD", "INSTALL", "--no-docs", "--no-multiarch", "--no-byte-compile",
+        "-l", shQuote(lib), shQuote(path)),
+      stdout = FALSE,
+      stderr = FALSE
+    )
+    .priority_state$lib <- if (status == 0) lib else NA_character_
+  }
+  .priority_state$lib
+}
+
+# Parse `text` with `grammar` in a fresh R session that puts `lib` first and
+# return the tree, so heap layout (and ASLR) differs between the compared
+# parses.
+.priority_tree_fresh <- function(grammar, text, keep, lib) {
   out <- tempfile(fileext = ".rds")
   script <- tempfile(fileext = ".R")
   on.exit(unlink(c(out, script)))
   .d <- function(x) paste(deparse(x), collapse = "")
   writeLines(
     c(
-      sprintf(".libPaths(%s)", .d(.libPaths())),
+      sprintf(".libPaths(%s)", .d(c(lib, .libPaths()))),
       "suppressMessages(library(dparser))",
       sprintf(
         "f <- dparse(%s, children_first = FALSE)",
@@ -93,16 +121,20 @@ test_that("rxode2-style ternary/unary expression is deterministic", {
 test_that("priority parses agree across fresh R sessions", {
   skip_on_cran() # dparse() compiles a DLL
   skip_on_os("solaris")
+  lib <- .priority_lib()
+  if (anyNA(lib)) {
+    skip("could not install the dparser under test for the fresh sessions")
+  }
   ref <- .priority_trees("priority-ite.g", ite_text, "ProcExpr", n = 1)[[1]]
   ref_rx <- .priority_trees("priority-rx.g", rx_text, "expr", n = 1)[[1]]
   for (i in 1:3) {
-    fresh <- .priority_tree_fresh("priority-ite.g", ite_text, "ProcExpr")
+    fresh <- .priority_tree_fresh("priority-ite.g", ite_text, "ProcExpr", lib)
     if (is.null(fresh)) {
       skip("could not run a fresh R session")
     }
     expect_equal(fresh, ref)
     expect_equal(
-      .priority_tree_fresh("priority-rx.g", rx_text, "expr"),
+      .priority_tree_fresh("priority-rx.g", rx_text, "expr", lib),
       ref_rx
     )
   }
