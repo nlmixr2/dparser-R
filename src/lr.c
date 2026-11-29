@@ -6,6 +6,8 @@
 
 #define INITIAL_ALLITEMS 3359
 
+typedef Vec(State *) VecState;
+
 #define item_hash(_i) \
   (((uint)(_i)->rule->index << 8) + ((uint)((_i)->kind != ELEM_END ? (_i)->index : (_i)->rule->elems.n)))
 
@@ -36,17 +38,31 @@ static void free_state(State *s) {
   FREE(s);
 }
 
-static State *maybe_add_state(Grammar *g, State *s) {
-  uint i, j;
+static uint32 state_hash_fn(void *vs, hash_fns_t *fns) {
+  (void)fns;
+  return ((State *)vs)->hash;
+}
 
-  for (i = 0; i < g->states.n; i++) {
-    if (s->hash == g->states.v[i]->hash && s->items.n == g->states.v[i]->items.n) {
-      for (j = 0; j < s->items.n; j++)
-        if (s->items.v[j] != g->states.v[i]->items.v[j]) goto Lcont;
-      free_state(s);
-      return g->states.v[i];
-    Lcont:;
-    }
+static int state_cmp_fn(void *va, void *vb, hash_fns_t *fns) {
+  State *a = (State *)va, *b = (State *)vb;
+  uint j;
+  (void)fns;
+  if (a->items.n != b->items.n) return 1;
+  for (j = 0; j < a->items.n; j++)
+    if (a->items.v[j] != b->items.v[j]) return 1;
+  return 0;
+}
+
+static hash_fns_t state_hash_fns = {state_hash_fn, state_cmp_fn, {0, 0}};
+
+/* states_hash is a set (see set_add_fn()) of the states built so far,
+   keyed on their sorted item lists, so a duplicate closure is found in
+   O(1) instead of by scanning g->states. */
+static State *maybe_add_state(Grammar *g, VecState *states_hash, State *s) {
+  State *ss = (State *)set_add_fn(states_hash, s, &state_hash_fns);
+  if (ss != s) {
+    free_state(s);
+    return ss;
   }
   s->index = g->states.n;
   vec_add(&g->states, s);
@@ -60,7 +76,7 @@ static Elem *next_elem(Item *i) {
     return i->rule->elems.v[i->index + 1];
 }
 
-static State *build_closure(Grammar *g, State *s) {
+static State *build_closure(Grammar *g, VecState *states_hash, State *s) {
   uint j, k;
 
   for (j = 0; j < s->items.n; j++) {
@@ -75,7 +91,7 @@ static State *build_closure(Grammar *g, State *s) {
   if (s->items.v != NULL) qsort(s->items.v, s->items.n, sizeof(Item *), itemcmp);
   s->hash = 0;
   for (j = 0; j < s->items.n; j++) s->hash += item_hash(s->items.v[j]);
-  return maybe_add_state(g, s);
+  return maybe_add_state(g, states_hash, s);
 }
 
 static Elem *clone_elem(Elem *e) {
@@ -91,7 +107,7 @@ static void add_goto(State *s, State *ss, Elem *e) {
   vec_add(&s->gotos, g);
 }
 
-static void build_state_for(Grammar *g, State *s, Elem *e) {
+static void build_state_for(Grammar *g, VecState *states_hash, State *s, Elem *e) {
   uint j;
   Item *i;
   State *ss = NULL;
@@ -103,10 +119,10 @@ static void build_state_for(Grammar *g, State *s, Elem *e) {
       insert_item(ss, next_elem(i));
     }
   }
-  if (ss) add_goto(s, build_closure(g, ss), e);
+  if (ss) add_goto(s, build_closure(g, states_hash, ss), e);
 }
 
-static void build_new_states(Grammar *g) {
+static void build_new_states(Grammar *g, VecState *states_hash) {
   uint i, j;
   State *s;
   Elem e;
@@ -116,23 +132,23 @@ static void build_new_states(Grammar *g) {
     for (j = 0; j < g->terminals.n; j++) {
       e.kind = ELEM_TERM;
       e.e.term = g->terminals.v[j];
-      build_state_for(g, s, &e);
+      build_state_for(g, states_hash, s, &e);
     }
     for (j = 0; j < g->productions.n; j++) {
       e.kind = ELEM_NTERM;
       e.e.nterm = g->productions.v[j];
-      build_state_for(g, s, &e);
+      build_state_for(g, states_hash, s, &e);
     }
   }
 }
 
-static void build_states_for_each_production(Grammar *g) {
+static void build_states_for_each_production(Grammar *g, VecState *states_hash) {
   uint i;
   for (i = 0; i < g->productions.n; i++)
     if (!g->productions.v[i]->internal && g->productions.v[i]->elem) {
       State *s = new_state();
       insert_item(s, g->productions.v[i]->elem);
-      g->productions.v[i]->state = build_closure(g, s);
+      g->productions.v[i]->state = build_closure(g, states_hash, s);
     }
 }
 
@@ -159,12 +175,18 @@ static void sort_Gotos(Grammar *g) {
 }
 
 static void build_LR_sets(Grammar *g) {
-  State *s = new_state();
+  VecState states_hash;
+  State *s;
+
+  vec_clear(&states_hash);
+  s = new_state();
   insert_item(s, g->productions.v[0]->rules.v[0]->elems.v[0]);
-  build_closure(g, s);
-  build_states_for_each_production(g);
-  build_new_states(g);
+  build_closure(g, &states_hash, s);
+  build_states_for_each_production(g, &states_hash);
+  build_new_states(g, &states_hash);
   sort_Gotos(g);
+  /* the set only borrows the states (they are owned by g->states) */
+  vec_free(&states_hash);
 }
 
 static Action *new_Action(Grammar *g, int akind, Term *aterm, Rule *arule, State *astate) {
