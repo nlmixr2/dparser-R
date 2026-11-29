@@ -39,8 +39,7 @@ if (!any(sysname == c("sunos", "darwin"))) {
     unlink(gsub("\\.c$",".h",out));
     unlink(gsub("\\.c$",".o",out));
     unlink("sample_parser.o");
-    dyn.load(parser);
-    ret <- tryCatch(dyn.load(parser),error=function(e){return(FALSE)});
+    ret <- dyn.load(parser);
     if ((class(ret) == "DLLInfo")){
       for (parseFile in list.files(pattern=sprintf("%s.[0-9]+$",file))){
         parseFlags <- sprintf("%s.flags",parseFile);
