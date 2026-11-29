@@ -1,5 +1,13 @@
 # dparser 1.3.1-15
 
+- A global scope that holds more than 6275 symbols no longer loses them.
+  When the global symbol table grew, `symhash_add()` re-inserted the
+  saved symbols with a loop that indexed its temporary vector at the old
+  bucket count instead of walking it, so nearly every symbol was dropped
+  from the table (a later `find_D_Sym()` returned NULL), the read could
+  run past the end of the vector, and the vector leaked.  Ported from
+  upstream jplevyak/dparser@f3d5f1e (#49).
+
 - A quoted string in a regex production (`::=`) that contains `|` or `/`
   is now matched literally.  When such a production is folded into one
   regular expression, `escape_string_for_regex()` escaped `( ) [ ] - ^ *
