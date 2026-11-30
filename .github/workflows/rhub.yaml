@@ -6,6 +6,9 @@
 #
 # dparser changes (keep them when updating):
 #
+# * Runs on every push and pull request (not just workflow_dispatch); the
+#   platform list defaults to 'linux,windows,macos' when not run manually.
+#
 # * NOT_CRAN=true, so tests/testthat/test-concurrent-dparse.R (skip_on_cran)
 #   runs; it is what catches concurrent dparse() bugs (nlmixr2/dparser-R#33).
 #   It reproduces rxode2's parallel parsing in dparser alone, so the check
@@ -16,9 +19,13 @@
 # rhub::rhub_check(platforms = c("clang-asan", "clang-ubsan"))
 
 name: R-hub
-run-name: "${{ github.event.inputs.id }}: ${{ github.event.inputs.name || format('Manually run by {0}', github.triggering_actor) }}"
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('{0}: {1}', github.event.inputs.id, github.event.inputs.name || format('Manually run by {0}', github.triggering_actor)) || format('R-hub {0} on {1}', github.event_name, github.ref_name) }}"
 
 on:
+  push:
+    branches: ['**']
+  pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
       config:
@@ -32,6 +39,12 @@ on:
         description: 'Unique ID. You can leave this empty now.'
         type: string
 
+concurrency:
+  # Only a newer push (or PR update) to the same branch cancels an in-progress
+  # run.  Manual runs get their own group, so they are never cancelled.
+  group: ${{ github.workflow }}-${{ (github.event_name == 'push' || github.event_name == 'pull_request') && format('{0}-{1}', github.event_name, github.head_ref || github.ref) || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
 
   setup:
@@ -44,7 +57,7 @@ jobs:
     # NO NEED TO CHECKOUT HERE
     - uses: r-hub/actions/setup@v1
       with:
-        config: ${{ github.event.inputs.config }}
+        config: ${{ github.event.inputs.config || 'linux,windows,macos' }}
       id: rhub-setup
 
   linux-containers:
