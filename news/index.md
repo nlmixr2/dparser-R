@@ -2,6 +2,50 @@
 
 ## dparser 1.3.1-15
 
+- `update_D_Sym()` and `update_additional_D_Sym()` now copy the whole
+  caller-sized symbol into the update. They allocated `sizeof_D_Sym`
+  bytes but copied only `sizeof(D_Sym)`, so a caller using a larger user
+  symbol (a bigger `D_UserSym`, or a struct that starts with a `D_Sym`)
+  lost its extra data and read uninitialised memory. Ported from
+  upstream <jplevyak/dparser@2b19d1a>
+  ([\#51](https://github.com/nlmixr2/dparser-R/issues/51)).
+
+- A `-` at the start or end of a bracket class in a terminal regex is
+  now a literal hyphen, so `"[a-z-]+"`, `"[A-Za-z0-9_-]+"` and `"[-a]"`
+  match `-` as intended. `build_regex_nfa()` always read the character
+  after `-` as a range end: in `[a-]` it took the closing `]` as the end
+  of an (empty) range and then read the rest of the regex as part of the
+  class, and in `[-a]` it read `-a` as an empty range from its 255
+  placeholder, so the class matched neither `-` nor `a`. Ported from
+  upstream <jplevyak/dparser@8a27e39>
+  ([\#48](https://github.com/nlmixr2/dparser-R/issues/48)).
+
+- [`mkdparse()`](https://nlmixr2.github.io/dparser-R/reference/mkdparse.md)
+  /
+  [`dparse()`](https://nlmixr2.github.io/dparser-R/reference/dparse.md)
+  build the LR(0) states faster for large grammars: `maybe_add_state()`
+  now finds an already-built state in a hash set instead of scanning
+  every state built so far (which was quadratic in the number of
+  states), and `build_new_states()` builds a state’s successors only for
+  the symbols that follow an item of that state, instead of trying every
+  terminal and every production. The successors are still built in the
+  old symbol order, so the state numbering and the generated parser
+  tables are byte-for-byte the same. Ported from upstream
+  <jplevyak/dparser@88ed194>
+  ([\#50](https://github.com/nlmixr2/dparser-R/issues/50)). quadratic in
+  the number of states). The generated parser tables are byte-for-byte
+  the same. Ported from upstream <jplevyak/dparser@88ed194>
+  ([\#50](https://github.com/nlmixr2/dparser-R/issues/50)).
+
+- A global scope that holds more than 6275 symbols no longer loses them.
+  When the global symbol table grew, `symhash_add()` re-inserted the
+  saved symbols with a loop that indexed its temporary vector at the old
+  bucket count instead of walking it, so nearly every symbol was dropped
+  from the table (a later `find_D_Sym()` returned NULL), the read could
+  run past the end of the vector, and the vector leaked. Ported from
+  upstream <jplevyak/dparser@f3d5f1e>
+  ([\#49](https://github.com/nlmixr2/dparser-R/issues/49)).
+
 - Ambiguous operator-priority parses: when two candidate subtrees have
   the same height and start, the longer one is now ordered first when
   their priorities are compared (in both the per-tree priority stacks
@@ -23,6 +67,13 @@
   parsers keep working. Code outside dparser that uses `DPN_TO_PN()` or
   `PNode` directly must be rebuilt
   ([\#47](https://github.com/nlmixr2/dparser-R/issues/47)).
+
+- `current_D_Sym()`, `update_D_Sym()` and `update_additional_D_Sym()`
+  (and so `UPDATE_D_SYM()`) now return NULL when given a NULL symbol,
+  such as the result of a failed `find_D_Sym()`, instead of crashing;
+  `update_D_Sym()` then leaves the scope unchanged. Ported from upstream
+  <jplevyak/dparser@f3d5f1e>
+  ([\#49](https://github.com/nlmixr2/dparser-R/issues/49)).
 
 - A quoted string in a regex production (`::=`) that contains `|` or `/`
   is now matched literally. When such a production is folded into one
