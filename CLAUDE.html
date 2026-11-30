@@ -85,7 +85,7 @@
 <h3 id="c-layer-src">C layer (<code>src/</code>)<a class="anchor" aria-label="anchor" href="#c-layer-src"></a></h3>
 <ul><li>Vendored DParser sources: <code>parse.c</code>, <code>scan.c</code>, <code>lr.c</code>, <code>lex.c</code>, <code>gram.c</code>, <code>grammar.g.c</code>, <code>write_tables.c</code>, <code>read_binary.c</code>, <code>dsymtab.c</code>, <code>util.c</code>, <code>mkdparse.c</code>, <code>version.c</code> and their headers (<code>d.h</code>, <code>dparse.h</code>, <code>gram.h</code>, …). They were imported from upstream by <code>build/refresh.R</code> (asserts rewritten to <code>error()</code>, <code>printf</code> -&gt; <code>Rprintf</code>, C++ guards added) and have since been patched in place (see NEWS.md: <code>buf_read()</code>, <code>d_pass()</code>, <code>udparse()</code>, reentrant <code>reduce_one()</code>/<code>build_paths()</code>, typed hash callbacks).</li>
 <li>
-<code>src/dparser.c</code> – <code>dparserPtr()</code> (returns the function pointer table) and <code>R_init_dparser()</code>: the <code>.Call</code> registration table (<code>_dparserPtr</code>, <code>cDparser</code>, with hardcoded arities) plus the long list of <code>R_RegisterCCallable("dparser", ...)</code> exports.</li>
+<code>src/dparser.c</code> – <code>dparserPtr()</code> (returns the function pointer table) and <code>R_init_dparser()</code>: the <code>.Call</code> registration table (<code>_dparserPtr</code>, <code>cDparser</code>, <code>_dparser_structLayout</code>, with hardcoded arities) plus the long list of <code>R_RegisterCCallable("dparser", ...)</code> exports.</li>
 <li>
 <code>src/rdparse.c</code> – <code>dparse_sexp()</code> (parses a file and walks the tree, calling the R callback <code>fn</code> / <code>skip_fn</code>) and <code>__freeP()</code>.</li>
 <li>
@@ -97,7 +97,7 @@
 <li>
 <code>src/install.libs.R</code> – copies the shared library and also installs every <code>src/*.h</code> into the package <code>include/</code> directory (this is what <code><a href="reference/dpIncludeDir.html">dpIncludeDir()</a></code> points to and what <code>LinkingTo</code> uses).</li>
 <li>
-<code>src/Makevars</code> – <code>PKG_CFLAGS = -DUSE_FREELISTS -DTRACK_PNODES</code>.</li>
+<code>src/parse.h</code> sets <code>USE_FREELISTS</code> and <code>TRACK_PNODES</code> for the library and for every <code>LinkingTo</code> package that includes it; <code>TRACK_PNODES</code> changes the <code>PNode</code>/<code>Parser</code> layout, so keep them in the header, not in compiler flags (<code>test-struct-layout.R</code> checks a package-side compile against the library’s <code>_dparser_structLayout()</code>).</li>
 </ul></div>
 <div class="section level3">
 <h3 id="adding-or-changing-an-exported-c-function">Adding or changing an exported C function<a class="anchor" aria-label="anchor" href="#adding-or-changing-an-exported-c-function"></a></h3>
@@ -124,6 +124,8 @@
 <code>test-dparser.R</code> – for every <code>*.test.g</code> grammar: <code><a href="reference/mkdparse.html">mkdparse()</a></code> it, compile with <code>sample_parser.c</code> via <code>R CMD SHLIB</code>, parse each <code>*.test.g.N</code> input and compare against <code>*.test.g.N.check</code>. Optional <code>*.flags</code> files set <code><a href="reference/mkdparse.html">mkdparse()</a></code> options. Whole file is <code>skip_on_cran()</code> and skipped on Solaris/macOS.</li>
 <li>
 <code>test-concurrent-dparse.R</code> + <code>helper-concurrent.R</code> + <code>concurrent_parser.c</code> – builds a pthread test parser and checks concurrent parses against a serial run (rxode2#1427, #33). <code>skip_on_cran()</code> and <code>skip_on_os("windows")</code>.</li>
+<li>
+<code>test-struct-layout.R</code> – compiles a probe against <code><a href="reference/dpIncludeDir.html">dpIncludeDir()</a></code> with no <code>-D</code> flags and requires its <code>PNode</code>/<code>Parser</code> layout to equal the library’s. <code>skip_on_cran()</code>.</li>
 <li>
 <code>test-arbitrary.R</code>, <code>test-envir.R</code>, <code>test-unlink.R</code> – R-level <code><a href="reference/dparse.html">dparse()</a></code> behavior using <code>tran.g</code>, <code>ansic.test.g</code>, etc.</li>
 <li>

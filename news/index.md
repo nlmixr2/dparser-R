@@ -2,6 +2,14 @@
 
 ## dparser 1.3.1-15
 
+- The installed `parse.h` now sets `USE_FREELISTS` and `TRACK_PNODES`,
+  the switches the library is built with; before, only `src/Makevars`
+  set them. `TRACK_PNODES` adds fields to `PNode` and `Parser`, so a
+  package that included `parse.h` through `LinkingTo` and read `PNode`
+  fields read them 16 bytes off; rxode2’s syntax-error report crashed R
+  on Windows this way (nlmixr2/rxode2#1903). A package sees the
+  corrected layout once it is rebuilt against this dparser.
+
 - `update_D_Sym()` and `update_additional_D_Sym()` now copy the whole
   caller-sized symbol into the update. They allocated `sizeof_D_Sym`
   bytes but copied only `sizeof(D_Sym)`, so a caller using a larger user

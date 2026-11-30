@@ -95,8 +95,8 @@ There are no vignettes. `Readme.Rmd` renders `Readme.md`.
   `reduce_one()`/`build_paths()`, typed hash callbacks).
 - `src/dparser.c` – `dparserPtr()` (returns the function pointer table)
   and `R_init_dparser()`: the `.Call` registration table (`_dparserPtr`,
-  `cDparser`, with hardcoded arities) plus the long list of
-  `R_RegisterCCallable("dparser", ...)` exports.
+  `cDparser`, `_dparser_structLayout`, with hardcoded arities) plus the
+  long list of `R_RegisterCCallable("dparser", ...)` exports.
 - `src/rdparse.c` – `dparse_sexp()` (parses a file and walks the tree,
   calling the R callback `fn` / `skip_fn`) and `__freeP()`.
 - `src/mkdparser.c` – `cDparser()`, the
@@ -111,7 +111,11 @@ There are no vignettes. `Readme.Rmd` renders `Readme.md`.
   every `src/*.h` into the package `include/` directory (this is what
   [`dpIncludeDir()`](https://nlmixr2.github.io/dparser-R/reference/dpIncludeDir.md)
   points to and what `LinkingTo` uses).
-- `src/Makevars` – `PKG_CFLAGS = -DUSE_FREELISTS -DTRACK_PNODES`.
+- `src/parse.h` sets `USE_FREELISTS` and `TRACK_PNODES` for the library
+  and for every `LinkingTo` package that includes it; `TRACK_PNODES`
+  changes the `PNode`/`Parser` layout, so keep them in the header, not
+  in compiler flags (`test-struct-layout.R` checks a package-side
+  compile against the library’s `_dparser_structLayout()`).
 
 ### Adding or changing an exported C function
 
@@ -157,6 +161,10 @@ main-thread only.
   `concurrent_parser.c` – builds a pthread test parser and checks
   concurrent parses against a serial run (rxode2#1427, \#33).
   `skip_on_cran()` and `skip_on_os("windows")`.
+- `test-struct-layout.R` – compiles a probe against
+  [`dpIncludeDir()`](https://nlmixr2.github.io/dparser-R/reference/dpIncludeDir.md)
+  with no `-D` flags and requires its `PNode`/`Parser` layout to equal
+  the library’s. `skip_on_cran()`.
 - `test-arbitrary.R`, `test-envir.R`, `test-unlink.R` – R-level
   [`dparse()`](https://nlmixr2.github.io/dparser-R/reference/dparse.md)
   behavior using `tran.g`, `ansic.test.g`, etc.
