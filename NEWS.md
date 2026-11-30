@@ -1,5 +1,11 @@
 # dparser 1.3.1-15
 
+- `mkdparse()` / `dparse()` build the LR(0) states faster for large
+  grammars: `maybe_add_state()` now finds an already-built state in a
+  hash set instead of scanning every state built so far (which was
+  quadratic in the number of states).  The generated parser tables are
+  byte-for-byte the same.  Ported from upstream
+  jplevyak/dparser@88ed194 (#50).
 - A global scope that holds more than 6275 symbols no longer loses them.
   When the global symbol table grew, `symhash_add()` re-inserted the
   saved symbols with a loop that indexed its temporary vector at the old
