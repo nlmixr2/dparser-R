@@ -18,16 +18,67 @@
   unique(lapply(seq_len(n), function(i) .priority_tree(f, text, keep)))
 }
 
-# Parse `text` with `grammar` in a fresh R session and return the tree, so
-# heap layout (and ASLR) differs between the compared parses.
-.priority_tree_fresh <- function(grammar, text, keep) {
+# The library the fresh sessions must put first to load the dparser under
+# test.  Under R CMD check that is the installed package, which .libPaths()
+# already finds, so none is needed.  Under devtools::load_all() it is a source
+# tree, and library(dparser) would load whatever copy is installed, so the
+# source is installed once into a temporary library.
+.priority_state <- new.env(parent = emptyenv())
+
+.priority_lib <- function() {
+  if (!isNamespaceLoaded("dparser")) {
+    return(character(0))
+  }
+  path <- getNamespaceInfo("dparser", "path")
+  if (dir.exists(file.path(path, "Meta"))) {
+    return(character(0))
+  }
+  if (is.null(.priority_state$lib)) {
+    .priority_state$lib <- .priority_install(path)
+  }
+  .priority_state$lib
+}
+
+# Installs a copy of the source tree at `path`, built from clean (--preclean),
+# so the build neither reuses the objects in the tree nor touches the DLL the
+# load_all() session holds.  Errors with the log's last lines if it fails.
+.priority_install <- function(path) {
+  src <- tempfile("dparser-src")
+  dir.create(src)
+  top <- setdiff(list.files(path, all.files = TRUE, no.. = TRUE),
+                 c(".git", "tests"))
+  stopifnot(all(file.copy(file.path(path, top), src, recursive = TRUE)))
+  lib <- tempfile("dparser-lib")
+  dir.create(lib)
+  log <- tempfile("dparser-install", fileext = ".log")
+  out <- suppressWarnings(system2(
+    file.path(R.home("bin"), "R"),
+    c("CMD", "INSTALL", "--preclean", "--no-docs", "--no-multiarch",
+      "--no-byte-compile", "-l", shQuote(lib), shQuote(src)),
+    stdout = TRUE,
+    stderr = TRUE
+  ))
+  writeLines(out, log)
+  status <- attr(out, "status")
+  if (!is.null(status) && status != 0) {
+    stop("installing the dparser under test for the fresh sessions failed",
+         " (status ", status, "); log: ", log, "\n",
+         paste(tail(out, 15), collapse = "\n"), call. = FALSE)
+  }
+  lib
+}
+
+# Parse `text` with `grammar` in a fresh R session that puts `lib` first and
+# return the tree, so heap layout (and ASLR) differs between the compared
+# parses.
+.priority_tree_fresh <- function(grammar, text, keep, lib) {
   out <- tempfile(fileext = ".rds")
   script <- tempfile(fileext = ".R")
   on.exit(unlink(c(out, script)))
   .d <- function(x) paste(deparse(x), collapse = "")
   writeLines(
     c(
-      sprintf(".libPaths(%s)", .d(.libPaths())),
+      sprintf(".libPaths(%s)", .d(c(lib, .libPaths()))),
       "suppressMessages(library(dparser))",
       sprintf(
         "f <- dparse(%s, children_first = FALSE)",
@@ -95,14 +146,17 @@ test_that("priority parses agree across fresh R sessions", {
   skip_on_os("solaris")
   ref <- .priority_trees("priority-ite.g", ite_text, "ProcExpr", n = 1)[[1]]
   ref_rx <- .priority_trees("priority-rx.g", rx_text, "expr", n = 1)[[1]]
+  # dparse() has compiled parsers by now, so the toolchain is there and a
+  # failed install is a real failure
+  lib <- .priority_lib()
   for (i in 1:3) {
-    fresh <- .priority_tree_fresh("priority-ite.g", ite_text, "ProcExpr")
+    fresh <- .priority_tree_fresh("priority-ite.g", ite_text, "ProcExpr", lib)
     if (is.null(fresh)) {
       skip("could not run a fresh R session")
     }
     expect_equal(fresh, ref)
     expect_equal(
-      .priority_tree_fresh("priority-rx.g", rx_text, "expr"),
+      .priority_tree_fresh("priority-rx.g", rx_text, "expr", lib),
       ref_rx
     )
   }
