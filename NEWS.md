@@ -9,6 +9,42 @@
   successors are still built in the old symbol order, so the state
   numbering and the generated parser tables are byte-for-byte the same.
   Ported from upstream jplevyak/dparser@88ed194 (#50).
+  quadratic in the number of states).  The generated parser tables are
+  byte-for-byte the same.  Ported from upstream
+  jplevyak/dparser@88ed194 (#50).
+- A global scope that holds more than 6275 symbols no longer loses them.
+  When the global symbol table grew, `symhash_add()` re-inserted the
+  saved symbols with a loop that indexed its temporary vector at the old
+  bucket count instead of walking it, so nearly every symbol was dropped
+  from the table (a later `find_D_Sym()` returned NULL), the read could
+  run past the end of the vector, and the vector leaked.  Ported from
+  upstream jplevyak/dparser@f3d5f1e (#49).
+- Ambiguous operator-priority parses: when two candidate subtrees have the
+  same height and start, the longer one is now ordered first when their
+  priorities are compared (in both the per-tree priority stacks and when
+  the two trees' stacks are merged), matching upstream
+  jplevyak/dparser@ae30c16.
+  `check_child()` also rejects nesting two non-associative (`ASSOC_NO`)
+  operators of equal priority, and `gram.h` gains `IS_NO_ASSOC()`; the
+  grammar reader does not assign `ASSOC_NO` yet, so this guard has no
+  effect on current grammars (#47).
+
+- Ties in greedy disambiguation, and the order of parser-state node sets,
+  no longer depend on heap addresses, so an ambiguous parse gives the same
+  tree in every R session.  Each internal `PNode` now records its creation
+  order (`serial`) and that breaks the remaining ties, as in upstream
+  jplevyak/dparser@ef9b0d3.  The internal `PNode` and `Parser` structs
+  each gain one field, so `sizeof(PNode)` changes; the public `D_ParseNode`
+  and the `dparser.h` entry points are unchanged, and grammar actions get
+  the node offset at run time, so compiled parsers keep working.  Code
+  outside dparser that uses `DPN_TO_PN()` or `PNode` directly must be
+  rebuilt (#47).
+
+- `current_D_Sym()`, `update_D_Sym()` and `update_additional_D_Sym()`
+  (and so `UPDATE_D_SYM()`) now return NULL when given a NULL symbol,
+  such as the result of a failed `find_D_Sym()`, instead of crashing;
+  `update_D_Sym()` then leaves the scope unchanged.  Ported from upstream
+  jplevyak/dparser@f3d5f1e (#49).
 
 - A quoted string in a regex production (`::=`) that contains `|` or `/`
   is now matched literally.  When such a production is folded into one
