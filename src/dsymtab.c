@@ -67,13 +67,14 @@ static void symhash_add(D_SymHash *sh, D_Sym *s) {
         vv.v[i] = x->next;
         vec_add(&tv, x);
       }
-    while (tv.v[i]) {
+    /* re-insert every saved symbol into the new, larger table */
+    for (i = 0; i < tv.n; i++) {
       x = tv.v[i];
-      tv.v[i] = x->next;
       h = x->hash % n;
       x->next = v[h];
       v[h] = x;
     }
+    vec_free(&tv);
     FREE(vv.v);
   }
 }
