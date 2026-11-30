@@ -1,5 +1,13 @@
 # dparser 1.3.1-15
 
+- A `-` at the start or end of a bracket class in a terminal regex is now
+  a literal hyphen, so `"[a-z-]+"`, `"[A-Za-z0-9_-]+"` and `"[-a]"` match
+  `-` as intended.  `build_regex_nfa()` always read the character after
+  `-` as a range end: in `[a-]` it took the closing `]` as the end of an
+  (empty) range and then read the rest of the regex as part of the class,
+  and in `[-a]` it built a range from an uninitialised start.  Ported
+  from upstream jplevyak/dparser@8a27e39 (#48).
+
 - A quoted string in a regex production (`::=`) that contains `|` or `/`
   is now matched literally.  When such a production is folded into one
   regular expression, `escape_string_for_regex()` escaped `( ) [ ] - ^ *
