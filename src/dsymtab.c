@@ -67,13 +67,14 @@ static void symhash_add(D_SymHash *sh, D_Sym *s) {
         vv.v[i] = x->next;
         vec_add(&tv, x);
       }
-    while (tv.v[i]) {
+    /* re-insert every saved symbol into the new, larger table */
+    for (i = 0; i < tv.n; i++) {
       x = tv.v[i];
-      tv.v[i] = x->next;
       h = x->hash % n;
       x->next = v[h];
       v[h] = x;
     }
+    vec_free(&tv);
     FREE(vv.v);
   }
 }
@@ -290,6 +291,7 @@ D_Sym *current_D_Sym(D_Scope *st, D_Sym *sym) {
   D_Scope *sc;
   D_Sym *uu;
 
+  if (!sym) return NULL;
   if (sym->update_of) sym = sym->update_of;
   /* return the last update */
   for (sc = st; sc; sc = sc->up_updates) {
@@ -391,7 +393,9 @@ Lreturn:
 D_Sym *update_additional_D_Sym(D_Scope *st, D_Sym *sym, int sizeof_D_Sym) {
   D_Sym *s;
 
+  if (!sym) return NULL;
   sym = current_D_Sym(st, sym);
+  if (!sym) return NULL;
   s = MALLOC(sizeof_D_Sym);
   memcpy(s, sym, sizeof_D_Sym);
   if (sym->update_of) sym = sym->update_of;
@@ -402,6 +406,7 @@ D_Sym *update_additional_D_Sym(D_Scope *st, D_Sym *sym, int sizeof_D_Sym) {
 }
 
 D_Sym *update_D_Sym(D_Sym *sym, D_Scope **pst, int sizeof_D_Sym) {
+  if (!sym) return NULL; /* leave *pst unchanged */
   *pst = enter_D_Scope(*pst, *pst);
   return update_additional_D_Sym(*pst, sym, sizeof_D_Sym);
 }
