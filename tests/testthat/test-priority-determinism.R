@@ -126,3 +126,46 @@ test_that("N-ary if-then-else productions parse, deterministically", {
     expect_equal(trees[[1]][1], " true -> tau.true -> (tau.P) <> P")
   }
 })
+
+# Ambiguous unary/binary operator parses with priority ties between
+# subtrees that start at the same place now prefer the longest extent
+# (upstream jplevyak/dparser@ae30c16, nlmixr2/dparser-R#47).  The chosen
+# tree must follow the declared priorities and be the same on every parse.
+assoc_cases <- list(
+  list(text = "-a + b * c", has = c(" -a", " b * c")),
+  list(text = "-a ^ b", has = " a ^ b"),
+  list(text = "a ^ b ^ c", has = " b ^ c"),
+  list(text = "a + b + c", has = " a + b"),
+  list(text = "-a! * b", has = c(" -a!", "  a!"))
+)
+
+test_that("unary/binary priority ties pick a stable tree", {
+  skip_on_cran() # dparse() compiles a DLL
+  skip_on_os("solaris")
+  for (case in assoc_cases) {
+    trees <- .priority_trees("priority-assoc.g", case$text, "E", n = 10)
+    expect_length(trees, 1L)
+    for (h in case$has) {
+      expect_true(h %in% trees[[1]], info = paste(case$text, "->", h))
+    }
+  }
+})
+
+# greedycmp() fell back to qsort()'s unspecified order for ties and ZNode
+# sets were hashed by PNode address, so a tie could resolve differently from
+# one R session to the next.  PNodes now carry a creation serial that breaks
+# those ties (upstream jplevyak/dparser@ef9b0d3, nlmixr2/dparser-R#47).
+test_that("ambiguous unary/binary parses agree across fresh R sessions", {
+  skip_on_cran() # dparse() compiles a DLL
+  skip_on_os("solaris")
+  txt <- "-a! * b + a ^ b ^ c + -a * b + c! ^ (a + b * c) * -b!"
+  ref <- .priority_trees("priority-assoc.g", txt, "E", n = 10)
+  expect_length(ref, 1L)
+  for (i in 1:3) {
+    fresh <- .priority_tree_fresh("priority-assoc.g", txt, "E")
+    if (is.null(fresh)) {
+      skip("could not run a fresh R session")
+    }
+    expect_equal(fresh, ref[[1]])
+  }
+})
