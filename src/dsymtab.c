@@ -397,7 +397,7 @@ D_Sym *update_additional_D_Sym(D_Scope *st, D_Sym *sym, int sizeof_D_Sym) {
   sym = current_D_Sym(st, sym);
   if (!sym) return NULL;
   s = MALLOC(sizeof_D_Sym);
-  memcpy(s, sym, sizeof(D_Sym));
+  memcpy(s, sym, sizeof_D_Sym);
   if (sym->update_of) sym = sym->update_of;
   s->update_of = sym;
   s->next = st->updates;

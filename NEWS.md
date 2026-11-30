@@ -1,5 +1,11 @@
 # dparser 1.3.1-15
 
+- `update_D_Sym()` and `update_additional_D_Sym()` now copy the whole
+  caller-sized symbol into the update.  They allocated `sizeof_D_Sym` bytes
+  but copied only `sizeof(D_Sym)`, so a caller using a larger user symbol
+  (a bigger `D_UserSym`, or a struct that starts with a `D_Sym`) lost its
+  extra data and read uninitialised memory.  Ported from upstream
+  jplevyak/dparser@2b19d1a (#51).
 - A `-` at the start or end of a bracket class in a terminal regex is now
   a literal hyphen, so `"[a-z-]+"`, `"[A-Za-z0-9_-]+"` and `"[-a]"` match
   `-` as intended.  `build_regex_nfa()` always read the character after
