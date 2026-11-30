@@ -2,14 +2,10 @@
 #include "stdio.h"
 #include "string.h"
 #include "stdlib.h"
-char *xdup(char *s, char *e) {
-  char *ss = malloc( e - s + 2 );
-  memcpy(ss, s, e-s);
-  ss[e-s] = 0;
-  return ss;
+/* "%.*s" arguments for the text [s, e); prints it without a copy */
+#define XSTR(s, e) (int)((e) - (s)), (s)
 }
-}
-top: A ( B C { Rprintf("%s\n", xdup($n.start_loc.s, $n.end)); } ) D;
+top: A ( B C { Rprintf("%.*s\n", XSTR($n.start_loc.s, $n.end)); } ) D;
 A: 'A';
 B: 'B';
 C: 'C';

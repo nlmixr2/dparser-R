@@ -85,6 +85,11 @@ SEXP sample_parser(SEXP sexp_fileName,
   }
   pn=0;
   if (p != NULL){
+    /* globals belong to the grammar, not the parser: free_D_Parser()
+       leaves them, so free what a whitespace hook allocated
+       (python.test.g) */
+    free(p->initial_globals);
+    p->initial_globals = NULL;
     free_D_Parser(p);
   }
   p = NULL;

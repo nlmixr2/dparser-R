@@ -7,6 +7,7 @@ Register C callables to R.
 #include <Rdefines.h>
 #include <Rconfig.h>
 #include <R_ext/Rdynload.h>
+#include <stddef.h>
 #include "d.h"
 SEXP dparse_sexp(SEXP sexp_fileName, SEXP sexp_start_state, SEXP sexp_save_parse_tree, SEXP sexp_partial_parses, SEXP sexp_compare_stacks, SEXP sexp_commit_actions_interval, SEXP sexp_fixup, SEXP sexp_fixup_ebnf, SEXP sexp_nogreedy, SEXP sexp_noheight, SEXP sexp_use_filename, SEXP sexp_sizeof_parse_node, SEXP sexp_verbose, SEXP sexp_children_first, SEXP fn, SEXP skip_fn, SEXP env, D_ParserTables pt);
 
@@ -503,10 +504,23 @@ SEXP dparserPtr(void) {
   return ret;
 }
 
+/* offsetof(PNode, parse_node), sizeof(PNode) and sizeof(Parser) as the
+   library was compiled; tests compare them with what a LinkingTo package
+   compiles from the installed parse.h */
+SEXP dparserStructLayout(void) {
+  SEXP ret = PROTECT(Rf_allocVector(INTSXP, 3));
+  INTEGER(ret)[0] = (int) offsetof(PNode, parse_node);
+  INTEGER(ret)[1] = (int) sizeof(PNode);
+  INTEGER(ret)[2] = (int) sizeof(Parser);
+  UNPROTECT(1);
+  return ret;
+}
+
 void R_init_dparser(DllInfo *info){
   R_CallMethodDef callMethods[]  = {
     {"_dparserPtr", (DL_FUNC) &dparserPtr, 0},
     {"cDparser", (DL_FUNC) &cDparser, 17},
+    {"_dparser_structLayout", (DL_FUNC) &dparserStructLayout, 0},
     {NULL, NULL, 0}
   };
   R_registerRoutines(info, NULL, callMethods, NULL, NULL);
