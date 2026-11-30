@@ -122,23 +122,52 @@ static void build_state_for(Grammar *g, VecState *states_hash, State *s, Elem *e
   if (ss) add_goto(s, build_closure(g, states_hash, ss), e);
 }
 
+/* Order next symbols as the old exhaustive loop tried them: every
+   terminal by index, then every production by index.  Building the
+   successor states in this order keeps the state numbering (and so the
+   generated tables) the same as trying every symbol for every state. */
+static int next_symbol_cmp(const void *aa, const void *bb) {
+  Elem *a = *(Elem **)aa, *b = *(Elem **)bb;
+  uint ka = a->kind == ELEM_TERM ? 0 : 1, kb = b->kind == ELEM_TERM ? 0 : 1;
+  uint ia, ib;
+  if (ka != kb) return ka < kb ? -1 : 1;
+  ia = ka ? a->e.nterm->index : a->e.term->index;
+  ib = kb ? b->e.nterm->index : b->e.term->index;
+  if (ia != ib) return ia > ib ? 1 : -1;
+  /* indices are unique, but keep equal symbols adjacent regardless */
+  if (a->e.term_or_nterm == b->e.term_or_nterm) return 0;
+  return (uintptr_t)a->e.term_or_nterm > (uintptr_t)b->e.term_or_nterm ? 1 : -1;
+}
+
+/* Build the successor states of each state, visiting only the symbols
+   that follow the dot in one of its items, instead of every terminal and
+   every production of the grammar. */
 static void build_new_states(Grammar *g, VecState *states_hash) {
   uint i, j;
   State *s;
-  Elem e;
+  Elem e, *x;
+  Vec(Elem *) next;
 
+  vec_clear(&next);
   for (i = 0; i < g->states.n; i++) {
     s = g->states.v[i];
-    for (j = 0; j < g->terminals.n; j++) {
-      e.kind = ELEM_TERM;
-      e.e.term = g->terminals.v[j];
+    for (j = 0; j < s->items.n; j++) {
+      x = s->items.v[j];
+      if (x->kind == ELEM_TERM || x->kind == ELEM_NTERM) vec_add(&next, x);
+    }
+    if (next.n > 1) qsort(next.v, next.n, sizeof(Elem *), next_symbol_cmp);
+    for (j = 0; j < next.n; j++) {
+      if (j > 0 && next.v[j - 1]->kind == next.v[j]->kind &&
+          next.v[j - 1]->e.term_or_nterm == next.v[j]->e.term_or_nterm)
+        continue;
+      /* a bare symbol, as the old loop passed, so the Goto's cloned elem
+         carries no rule or position */
+      memset(&e, 0, sizeof(e));
+      e.kind = next.v[j]->kind;
+      e.e.term_or_nterm = next.v[j]->e.term_or_nterm;
       build_state_for(g, states_hash, s, &e);
     }
-    for (j = 0; j < g->productions.n; j++) {
-      e.kind = ELEM_NTERM;
-      e.e.nterm = g->productions.v[j];
-      build_state_for(g, states_hash, s, &e);
-    }
+    vec_free(&next);
   }
 }
 

@@ -3,6 +3,12 @@
 - `mkdparse()` / `dparse()` build the LR(0) states faster for large
   grammars: `maybe_add_state()` now finds an already-built state in a
   hash set instead of scanning every state built so far (which was
+  quadratic in the number of states), and `build_new_states()` builds a
+  state's successors only for the symbols that follow an item of that
+  state, instead of trying every terminal and every production.  The
+  successors are still built in the old symbol order, so the state
+  numbering and the generated parser tables are byte-for-byte the same.
+  Ported from upstream jplevyak/dparser@88ed194 (#50).
   quadratic in the number of states).  The generated parser tables are
   byte-for-byte the same.  Ported from upstream
   jplevyak/dparser@88ed194 (#50).
