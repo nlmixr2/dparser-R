@@ -5,12 +5,8 @@
 #include "dparse_tables.h"
 
 extern D_Symbol d_symbols_gram[];
-char *xdup(char *s, char *e) {
-  char *ss = malloc( e - s + 2 );
-  memcpy(ss, s, e-s);
-  ss[e-s] = 0;
-  return ss;
-}
+/* "%.*s" arguments for the text [s, e); prints it without a copy */
+#define XSTR(s, e) (int)((e) - (s)), (s)
 }
 
 ${pass sym for_all postorder}
@@ -20,15 +16,15 @@ translation_unit: statement*;
 
 _: 
   sym: { 
-    Rprintf("default sym(%s : \"%s\")\n",	
+    Rprintf("default sym(%s : \"%.*s\")\n",	
 	   d_symbols_gram[$n.symbol].name,
-	   xdup($n.start_loc.s, $n.end)
+	   XSTR($n.start_loc.s, $n.end)
 	   ); 	
   }
   gen: { 
-    Rprintf("default gen(%s : \"%s\")\n",	
+    Rprintf("default gen(%s : \"%.*s\")\n",	
 	   d_symbols_gram[$n.symbol].name,
-	   xdup($n.start_loc.s, $n.end)
+	   XSTR($n.start_loc.s, $n.end)
 	   ); 	
   }
  ;
