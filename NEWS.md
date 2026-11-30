@@ -1,5 +1,13 @@
 # dparser 1.3.1-15
 
+- A `-` at the start or end of a bracket class in a terminal regex is now
+  a literal hyphen, so `"[a-z-]+"`, `"[A-Za-z0-9_-]+"` and `"[-a]"` match
+  `-` as intended.  `build_regex_nfa()` always read the character after
+  `-` as a range end: in `[a-]` it took the closing `]` as the end of an
+  (empty) range and then read the rest of the regex as part of the class,
+  and in `[-a]` it read `-a` as an empty range from its 255 placeholder,
+  so the class matched neither `-` nor `a`.  Ported from upstream
+  jplevyak/dparser@8a27e39 (#48).
 - `mkdparse()` / `dparse()` build the LR(0) states faster for large
   grammars: `maybe_add_state()` now finds an already-built state in a
   hash set instead of scanning every state built so far (which was
