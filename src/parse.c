@@ -122,15 +122,26 @@ int d_get_number_of_children(D_ParseNode *apn) {
  * of the failing parse from the most recent one back through their first
  * predecessors, so a caller that reports where a syntax error is does not read
  * Parser, SNode, ZNode or PNode itself. */
+/* zns is a set: past INTEGRAL_VEC_SIZE entries it is a hash table whose
+ * empty slots are NULL, so v[0] may be empty although the set is not */
+static ZNode *first_znode(SNode *s) {
+  uint i;
+  if (s == NULL) return NULL;
+  for (i = 0; i < s->zns.n; i++)
+    if (s->zns.v[i] != NULL) return s->zns.v[i];
+  return NULL;
+}
+
 D_ParseNode *d_last_node_before_error(D_Parser *ap) {
-  Parser *p = (Parser *)ap;
-  SNode *s = p->snode_hash.last_all;
-  ZNode *z = (s != NULL && s->zns.n > 0) ? s->zns.v[0] : NULL;
+  Parser *p;
+  ZNode *z;
+  if (ap == NULL) return NULL;
+  p = (Parser *)ap;
+  z = first_znode(p->snode_hash.last_all);
   while (z != NULL && z->pn != NULL) {
     D_ParseNode *pn = PNode_to_D_ParseNode(z->pn);
     if (pn->start_loc.s != pn->end) return pn;
-    s = (z->sns.n > 0) ? z->sns.v[0] : NULL;
-    z = (s != NULL && s->zns.n > 0) ? s->zns.v[0] : NULL;
+    z = first_znode((z->sns.n > 0) ? z->sns.v[0] : NULL);
   }
   return NULL;
 }
