@@ -6,8 +6,10 @@
   A caller that reports where a syntax error is no longer needs `Parser`,
   `SNode`, `ZNode` or `PNode`, whose layout depends on `TRACK_PNODES` and on
   the `serial` field below (nlmixr2/rxode2#1903); the location of the error is
-  `D_Parser::loc`, which is public.  A package built against this header reads
-  the slot only when the table has it, so it is `NULL` with an older dparser.
+  `D_Parser::loc`, which is public.  A package that uses `dparserPtr.h` reads
+  the slot only when the table has it, so the pointer is `NULL` with an older
+  dparser; through `dparser.h` the first call raises an R error with a dparser
+  that does not register it, so such a package needs this dparser version.
 - `udparse()` is now in the pointer table (slot 111).  `dparserPtr.h` has
   declared it since 1.3.1-14, but no slot or definition backed the declaration,
   so a package that called it through that header failed to load with
