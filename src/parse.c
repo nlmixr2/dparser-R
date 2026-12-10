@@ -117,6 +117,24 @@ int d_get_number_of_children(D_ParseNode *apn) {
   return pn->children.n;
 }
 
+/* The last node the parser reached before it gave up (from inside
+ * syntax_error_fn), whose text is not empty, or NULL.  It walks the state nodes
+ * of the failing parse from the most recent one back through their first
+ * predecessors, so a caller that reports where a syntax error is does not read
+ * Parser, SNode, ZNode or PNode itself. */
+D_ParseNode *d_last_node_before_error(D_Parser *ap) {
+  Parser *p = (Parser *)ap;
+  SNode *s = p->snode_hash.last_all;
+  ZNode *z = (s != NULL && s->zns.n > 0) ? s->zns.v[0] : NULL;
+  while (z != NULL && z->pn != NULL) {
+    D_ParseNode *pn = PNode_to_D_ParseNode(z->pn);
+    if (pn->start_loc.s != pn->end) return pn;
+    s = (z->sns.n > 0) ? z->sns.v[0] : NULL;
+    z = (s != NULL && s->zns.n > 0) ? s->zns.v[0] : NULL;
+  }
+  return NULL;
+}
+
 D_ParseNode *d_find_in_tree(D_ParseNode *apn, int symbol) {
   PNode *pn = D_ParseNode_to_PNode(apn);
   D_ParseNode *res;

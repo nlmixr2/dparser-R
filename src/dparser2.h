@@ -23,6 +23,7 @@ extern "C" {
   extern void free_D_ParseTreeBelow(D_Parser *p, D_ParseNode *pn);
   extern int d_get_number_of_children(D_ParseNode *pn);
   extern D_ParseNode *d_get_child(D_ParseNode *pn, int child);
+  extern D_ParseNode *d_last_node_before_error(D_Parser *p);
   extern D_ParseNode *d_find_in_tree(D_ParseNode *pn, int symbol);
   extern char  * d_ws_before (D_Parser *p, D_ParseNode *pn);
   extern char   *  d_ws_after  (D_Parser *p, D_ParseNode *pn);

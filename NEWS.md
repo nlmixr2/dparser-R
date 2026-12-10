@@ -1,5 +1,13 @@
 # dparser 1.3.1-15
 
+- `d_last_node_before_error()` (pointer-table slot 110, and a C-callable of the
+  package) returns the last parse node with text that the parser reached
+  before a syntax error, when called from inside `syntax_error_fn`, or `NULL`.
+  A caller that reports where a syntax error is no longer needs `Parser`,
+  `SNode`, `ZNode` or `PNode`, whose layout depends on `TRACK_PNODES` and on
+  the `serial` field below (nlmixr2/rxode2#1903); the location of the error is
+  `D_Parser::loc`, which is public.  A package built against this header reads
+  the slot only when the table has it, so it is `NULL` with an older dparser.
 - The installed `parse.h` now sets `USE_FREELISTS` and `TRACK_PNODES`, the
   switches the library is built with; before, only `src/Makevars` set them.
   `TRACK_PNODES` adds fields to `PNode` and `Parser`, so a package that

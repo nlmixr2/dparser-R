@@ -65,6 +65,12 @@ D_ParseNode *d_get_child(D_ParseNode *pn, int child){
   return fun(pn, child);
 }
 
+D_ParseNode *d_last_node_before_error(D_Parser *p){
+  static D_ParseNode *(*fun)(D_Parser*)=NULL;
+  if (fun == NULL) fun = (D_ParseNode* (*)(D_Parser*)) R_GetCCallable("dparser","d_last_node_before_error");
+  return fun(p);
+}
+
 D_ParseNode *d_find_in_tree(D_ParseNode *pn, int symbol){
   static D_ParseNode *(*fun)(D_ParseNode*, int)=NULL;
   if (fun == NULL) fun = (D_ParseNode* (*)(D_ParseNode*, int)) R_GetCCallable("dparser","d_find_in_tree");

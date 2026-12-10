@@ -64,6 +64,7 @@ void free_D_ParseNode(D_Parser *p, D_ParseNode *pn);
 void free_D_ParseTreeBelow(D_Parser *p, D_ParseNode *pn);
 int d_get_number_of_children(D_ParseNode *pn);
 D_ParseNode *d_get_child(D_ParseNode *pn, int child);
+D_ParseNode *d_last_node_before_error(D_Parser *p);
 D_ParseNode *d_find_in_tree(D_ParseNode *pn, int symbol);
 char *d_ws_before(D_Parser *p, D_ParseNode *pn);
 char *d_ws_after(D_Parser *p, D_ParseNode *pn);
@@ -274,7 +275,9 @@ SEXP dparserPtr(void) {
   SEXP dparse_free_D_Parser = PROTECT(R_MakeExternalPtrFn((DL_FUNC)&free_D_Parser, R_NilValue, R_NilValue)); pro++;
   SEXP dparse_new_D_Parser = PROTECT(R_MakeExternalPtrFn((DL_FUNC)&new_D_Parser, R_NilValue, R_NilValue)); pro++;
 
-  SEXP ret = PROTECT(Rf_allocVector(VECSXP, 110)); pro++;
+  SEXP dparse_d_last_node_before_error = PROTECT(R_MakeExternalPtrFn((DL_FUNC)&d_last_node_before_error, R_NilValue, R_NilValue)); pro++;
+
+  SEXP ret = PROTECT(Rf_allocVector(VECSXP, 111)); pro++;
   SET_VECTOR_ELT(ret, 0, dparse___freeP);
   SET_VECTOR_ELT(ret, 1, dparse_dparse_sexp);
   SET_VECTOR_ELT(ret, 2, dparse_set_d_file_name);
@@ -385,8 +388,9 @@ SEXP dparserPtr(void) {
   SET_VECTOR_ELT(ret, 107, dparse_dparse);
   SET_VECTOR_ELT(ret, 108, dparse_free_D_Parser);
   SET_VECTOR_ELT(ret, 109, dparse_new_D_Parser);
+  SET_VECTOR_ELT(ret, 110, dparse_d_last_node_before_error);
 
-  SEXP retN = PROTECT(Rf_allocVector(STRSXP, 110)); pro++;
+  SEXP retN = PROTECT(Rf_allocVector(STRSXP, 111)); pro++;
   SET_STRING_ELT(retN, 0, Rf_mkChar("dparse___freeP"));
   SET_STRING_ELT(retN, 1, Rf_mkChar("dparse_dparse_sexp"));
   SET_STRING_ELT(retN, 2, Rf_mkChar("dparse_set_d_file_name"));
@@ -497,6 +501,7 @@ SEXP dparserPtr(void) {
   SET_STRING_ELT(retN, 107, Rf_mkChar("dparse_dparse"));
   SET_STRING_ELT(retN, 108, Rf_mkChar("dparse_free_D_Parser"));
   SET_STRING_ELT(retN, 109, Rf_mkChar("dparse_new_D_Parser"));
+  SET_STRING_ELT(retN, 110, Rf_mkChar("dparse_d_last_node_before_error"));
 
   Rf_setAttrib(ret, R_NamesSymbol, retN);
 
@@ -630,6 +635,7 @@ void R_init_dparser(DllInfo *info){
   R_RegisterCCallable("dparser","d_find_in_tree",(DL_FUNC) d_find_in_tree);
   R_RegisterCCallable("dparser","d_get_child",(DL_FUNC) d_get_child);
   R_RegisterCCallable("dparser","d_get_number_of_children",(DL_FUNC) d_get_number_of_children);
+  R_RegisterCCallable("dparser","d_last_node_before_error",(DL_FUNC) d_last_node_before_error);
   R_RegisterCCallable("dparser","free_D_ParseTreeBelow",(DL_FUNC) free_D_ParseTreeBelow);
   R_RegisterCCallable("dparser","free_D_ParseNode",(DL_FUNC) free_D_ParseNode);
   R_RegisterCCallable("dparser","dparse",(DL_FUNC) dparse);
