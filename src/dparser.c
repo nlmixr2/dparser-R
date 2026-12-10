@@ -277,7 +277,9 @@ SEXP dparserPtr(void) {
 
   SEXP dparse_d_last_node_before_error = PROTECT(R_MakeExternalPtrFn((DL_FUNC)&d_last_node_before_error, R_NilValue, R_NilValue)); pro++;
 
-  SEXP ret = PROTECT(Rf_allocVector(VECSXP, 111)); pro++;
+  SEXP dparse_udparse = PROTECT(R_MakeExternalPtrFn((DL_FUNC)&udparse, R_NilValue, R_NilValue)); pro++;
+
+  SEXP ret = PROTECT(Rf_allocVector(VECSXP, 112)); pro++;
   SET_VECTOR_ELT(ret, 0, dparse___freeP);
   SET_VECTOR_ELT(ret, 1, dparse_dparse_sexp);
   SET_VECTOR_ELT(ret, 2, dparse_set_d_file_name);
@@ -389,8 +391,9 @@ SEXP dparserPtr(void) {
   SET_VECTOR_ELT(ret, 108, dparse_free_D_Parser);
   SET_VECTOR_ELT(ret, 109, dparse_new_D_Parser);
   SET_VECTOR_ELT(ret, 110, dparse_d_last_node_before_error);
+  SET_VECTOR_ELT(ret, 111, dparse_udparse);
 
-  SEXP retN = PROTECT(Rf_allocVector(STRSXP, 111)); pro++;
+  SEXP retN = PROTECT(Rf_allocVector(STRSXP, 112)); pro++;
   SET_STRING_ELT(retN, 0, Rf_mkChar("dparse___freeP"));
   SET_STRING_ELT(retN, 1, Rf_mkChar("dparse_dparse_sexp"));
   SET_STRING_ELT(retN, 2, Rf_mkChar("dparse_set_d_file_name"));
@@ -502,6 +505,7 @@ SEXP dparserPtr(void) {
   SET_STRING_ELT(retN, 108, Rf_mkChar("dparse_free_D_Parser"));
   SET_STRING_ELT(retN, 109, Rf_mkChar("dparse_new_D_Parser"));
   SET_STRING_ELT(retN, 110, Rf_mkChar("dparse_d_last_node_before_error"));
+  SET_STRING_ELT(retN, 111, Rf_mkChar("dparse_udparse"));
 
   Rf_setAttrib(ret, R_NamesSymbol, retN);
 

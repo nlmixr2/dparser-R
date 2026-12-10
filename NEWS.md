@@ -8,6 +8,12 @@
   the `serial` field below (nlmixr2/rxode2#1903); the location of the error is
   `D_Parser::loc`, which is public.  A package built against this header reads
   the slot only when the table has it, so it is `NULL` with an older dparser.
+- `udparse()` is now in the pointer table (slot 111).  `dparserPtr.h` has
+  declared it since 1.3.1-14, but no slot or definition backed the declaration,
+  so a package that called it through that header failed to load with
+  `undefined symbol: udparse`.  Like slot 110 it is read only when the table has
+  it.  `test-ptr.R` now builds a package that defines the pointers with
+  `dparserPtrIni` and requires every pointer the header declares to be bound.
 - The installed `parse.h` now sets `USE_FREELISTS` and `TRACK_PNODES`, the
   switches the library is built with; before, only `src/Makevars` set them.
   `TRACK_PNODES` adds fields to `PNode` and `Parser`, so a package that

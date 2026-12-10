@@ -59,7 +59,7 @@ test_that("the pointer table keeps its released order and only appends", {
     "dparse_free_D_ParseNode", "dparse_dparse",
     "dparse_free_D_Parser", "dparse_new_D_Parser"
   )
-  .appended <- c("dparse_d_last_node_before_error")
+  .appended <- c("dparse_d_last_node_before_error", "dparse_udparse")
   .p <- .dparsePtr()
   expect_identical(names(.p), c(.released, .appended))
   expect_true(all(vapply(.p, typeof, character(1)) == "externalptr"))
@@ -83,4 +83,46 @@ test_that("the installed header reads every slot of the table by its own name", 
   expect_identical(.nm[.slot + 1L], paste0("dparse_", .fn))
   # slots 0 and 1 are not read: __freeP and dparse_sexp are for dparser itself
   expect_identical(sort(.slot), seq_along(.nm)[-(1:2)] - 1L)
+})
+
+test_that("a package that defines the pointers with dparserPtrIni gets every pointer the header declares", {
+  skip_on_cran()
+  .hdr <- file.path(dpIncludeDir(), "dparserPtr.h")
+  .txt <- readLines(.hdr, warn = FALSE)
+  .ext <- regmatches(.txt, regexec("^[[:space:]]*extern[[:space:]]+[[:alnum:]_]+[[:space:]]+([[:alnum:]_]+);", .txt))
+  .declared <- vapply(.ext[lengths(.ext) == 2L], `[`, character(1), 2L)
+  expect_gte(length(.declared), 100L)
+  expect_false(anyDuplicated(.declared) > 0L)
+  # one pointer per slot but the two the header does not read (__freeP and
+  # dparse_sexp, for dparser itself)
+  expect_length(.declared, length(.dparsePtr()) - 2L)
+  wd <- tempfile("dparser-ptr-consumer")
+  dir.create(wd)
+  on.exit(unlink(wd, recursive = TRUE), add = TRUE)
+  writeLines(
+    c(
+      "#define iniDparserPtr consumer_ini",
+      "#include <dparserPtr.h>",
+      "dparserPtrIni",
+      "SEXP consumer_bound(void) {",
+      sprintf("  SEXP ret = PROTECT(Rf_allocVector(LGLSXP, %d));", length(.declared)),
+      sprintf("  LOGICAL(ret)[%d] = (void *) %s != NULL;", seq_along(.declared) - 1L, .declared),
+      "  UNPROTECT(1);",
+      "  return ret;",
+      "}"
+    ),
+    file.path(wd, "consumer.c")
+  )
+  writeLines(sprintf("PKG_CPPFLAGS=-I\"%s\"", dpIncludeDir()), file.path(wd, "Makevars"))
+  so <- file.path(wd, paste0("consumer", .Platform$dynlib.ext))
+  owd <- setwd(wd)
+  on.exit(setwd(owd), add = TRUE)
+  out <- system2(file.path(R.home("bin"), "R"), c("CMD", "SHLIB", "-o", basename(so), "consumer.c"), stdout = TRUE, stderr = TRUE)
+  expect_true(file.exists(so), info = paste(out, collapse = "\n"))
+  # a pointer the macro does not define is an undefined symbol here
+  dll <- dyn.load(so)
+  on.exit(dyn.unload(so), add = TRUE, after = FALSE)
+  .Call(getNativeSymbolInfo("consumer_ini", dll), .dparsePtr())
+  .bound <- .Call(getNativeSymbolInfo("consumer_bound", dll))
+  expect_identical(.declared[!.bound], character(0))
 })

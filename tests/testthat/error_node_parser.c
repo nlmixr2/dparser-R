@@ -54,8 +54,6 @@ SEXP error_node_probe(SEXP txtS) {
   const char *txt = CHAR(STRING_ELT(txtS, 0));
   D_Parser *p = new_D_Parser(&parser_tables_gram, 100);
   D_ParseNode *pn;
-  SEXP ret = PROTECT(Rf_allocVector(VECSXP, 4));
-  SEXP text = PROTECT(Rf_allocVector(STRSXP, 1));
   if (p == NULL) Rf_error("could not create the parser");
   p->save_parse_tree = 1;
   p->error_recovery = 1;
@@ -65,13 +63,16 @@ SEXP error_node_probe(SEXP txtS) {
   enHasFirst = 0;
   enStepped = 0;
   pn = dparse(p, (char *) txt, (int) strlen(txt));
+  if (pn != NULL) free_D_ParseNode(p, pn);
+  free_D_Parser(p);
+  /* everything the parse left is in statics, so R allocates after the parser is gone */
+  SEXP ret = PROTECT(Rf_allocVector(VECSXP, 4));
+  SEXP text = PROTECT(Rf_allocVector(STRSXP, 1));
   SET_STRING_ELT(text, 0, enHasFirst ? Rf_mkChar(enFirst) : NA_STRING);
   SET_VECTOR_ELT(ret, 0, Rf_ScalarInteger(enCalls));
   SET_VECTOR_ELT(ret, 1, Rf_ScalarLogical(enAllSame));
   SET_VECTOR_ELT(ret, 2, text);
   SET_VECTOR_ELT(ret, 3, Rf_ScalarLogical(enStepped));
-  if (pn != NULL) free_D_ParseNode(p, pn);
-  free_D_Parser(p);
   UNPROTECT(2);
   return ret;
 }

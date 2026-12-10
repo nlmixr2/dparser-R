@@ -63,7 +63,7 @@ test_that("d_last_node_before_error() gives the text just before the error, or N
   expect_true(res[[2L]])
 })
 
-test_that("d_last_node_before_error() skips nothing when the last node has text, and the optional parts are empty nodes", {
+test_that("d_last_node_before_error() gives the text of the last node when optional parts are empty nodes", {
   skip_on_cran()
   dll <- build_error_node_parser(c(
     "s: 'a' opt1 opt2 'b';",
