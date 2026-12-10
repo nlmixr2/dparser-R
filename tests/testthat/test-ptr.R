@@ -85,8 +85,36 @@ test_that("the installed header reads every slot of the table by its own name", 
   expect_identical(sort(.slot), seq_along(.nm)[-(1:2)] - 1L)
 })
 
+# Runs `R CMD SHLIB` on `lines` in a fresh directory.  Returns the path of the
+# shared object if one was built (else NULL), what SHLIB printed, and the
+# directory, which the caller removes.  The working directory is restored
+# before this returns.
+.shlibBuild <- function(name, lines, makevars = character()) {
+  wd <- tempfile("dparser-shlib")
+  dir.create(wd)
+  writeLines(lines, file.path(wd, paste0(name, ".c")))
+  if (length(makevars) > 0L) {
+    writeLines(makevars, file.path(wd, "Makevars"))
+  }
+  so <- file.path(wd, paste0(name, .Platform$dynlib.ext))
+  owd <- setwd(wd)
+  on.exit(setwd(owd), add = TRUE)
+  out <- suppressWarnings(system2(
+    file.path(R.home("bin"), "R"),
+    c("CMD", "SHLIB", "-o", basename(so), paste0(name, ".c")),
+    stdout = TRUE,
+    stderr = TRUE
+  ))
+  list(so = if (file.exists(so)) so else NULL, log = paste(out, collapse = "\n"), wd = wd)
+}
+
 test_that("a package that defines the pointers with dparserPtrIni gets every pointer the header declares", {
   skip_on_cran()
+  # a trivial file: if SHLIB cannot build even that, there is no C toolchain
+  # (Windows without Rtools, say) and the test has nothing to say
+  probe <- .shlibBuild("probe", "void dparser_toolchain_probe(void) {}")
+  on.exit(unlink(probe$wd, recursive = TRUE), add = TRUE)
+  skip_if(is.null(probe$so), "no C toolchain: R CMD SHLIB cannot build a trivial file")
   .hdr <- file.path(dpIncludeDir(), "dparserPtr.h")
   .txt <- readLines(.hdr, warn = FALSE)
   .ext <- regmatches(.txt, regexec("^[[:space:]]*extern[[:space:]]+[[:alnum:]_]+[[:space:]]+([[:alnum:]_]+);", .txt))
@@ -96,10 +124,8 @@ test_that("a package that defines the pointers with dparserPtrIni gets every poi
   # one pointer per slot but the two the header does not read (__freeP and
   # dparse_sexp, for dparser itself)
   expect_length(.declared, length(.dparsePtr()) - 2L)
-  wd <- tempfile("dparser-ptr-consumer")
-  dir.create(wd)
-  on.exit(unlink(wd, recursive = TRUE), add = TRUE)
-  writeLines(
+  consumer <- .shlibBuild(
+    "consumer",
     c(
       "#define iniDparserPtr consumer_ini",
       "#include <dparserPtr.h>",
@@ -111,17 +137,17 @@ test_that("a package that defines the pointers with dparserPtrIni gets every poi
       "  return ret;",
       "}"
     ),
-    file.path(wd, "consumer.c")
+    sprintf("PKG_CPPFLAGS=-I\"%s\"", dpIncludeDir())
   )
-  writeLines(sprintf("PKG_CPPFLAGS=-I\"%s\"", dpIncludeDir()), file.path(wd, "Makevars"))
-  so <- file.path(wd, paste0("consumer", .Platform$dynlib.ext))
-  owd <- setwd(wd)
-  on.exit(setwd(owd), add = TRUE)
-  out <- system2(file.path(R.home("bin"), "R"), c("CMD", "SHLIB", "-o", basename(so), "consumer.c"), stdout = TRUE, stderr = TRUE)
-  expect_true(file.exists(so), info = paste(out, collapse = "\n"))
+  on.exit(unlink(consumer$wd, recursive = TRUE), add = TRUE)
+  # the toolchain works, so a file that does not build is the header's fault
+  if (is.null(consumer$so)) {
+    fail(paste("the consumer of dparserPtr.h did not build:", consumer$log, sep = "\n"))
+    return(invisible())
+  }
   # a pointer the macro does not define is an undefined symbol here
-  dll <- dyn.load(so)
-  on.exit(dyn.unload(so), add = TRUE, after = FALSE)
+  dll <- dyn.load(consumer$so)
+  on.exit(dyn.unload(consumer$so), add = TRUE, after = FALSE)
   .Call(getNativeSymbolInfo("consumer_ini", dll), .dparsePtr())
   .bound <- .Call(getNativeSymbolInfo("consumer_bound", dll))
   expect_identical(.declared[!.bound], character(0))
