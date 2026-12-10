@@ -45,6 +45,10 @@ extern "C" {
   typedef  D_ParseNode *(*d_get_child_type)(D_ParseNode*, int);
   extern d_get_child_type d_get_child;
 
+  /* slots 110 and 111: NULL with a dparser whose table is shorter */
+  typedef  D_ParseNode *(*d_last_node_before_error_type)(D_Parser*);
+  extern d_last_node_before_error_type d_last_node_before_error;
+
   typedef  D_ParseNode *(*d_find_in_tree_type)(D_ParseNode*, int);
   extern d_find_in_tree_type d_find_in_tree;
 
@@ -460,6 +464,8 @@ extern "C" {
       dparse = (dparse_type)(R_ExternalPtrAddrFn(VECTOR_ELT(p, 107)));
       free_D_Parser = (free_D_Parser_type)(R_ExternalPtrAddrFn(VECTOR_ELT(p, 108)));
       new_D_Parser = (new_D_Parser_type)(R_ExternalPtrAddrFn(VECTOR_ELT(p, 109)));
+      if (Rf_length(p) > 110) d_last_node_before_error = (d_last_node_before_error_type)(R_ExternalPtrAddrFn(VECTOR_ELT(p, 110)));
+      if (Rf_length(p) > 111) udparse = (udparse_type)(R_ExternalPtrAddrFn(VECTOR_ELT(p, 111)));
     }
   }
 
@@ -588,6 +594,8 @@ static inline void
   d_ws_before_type d_ws_before;                                         \
   d_find_in_tree_type d_find_in_tree;                                   \
   d_get_child_type d_get_child;                                         \
+  d_last_node_before_error_type d_last_node_before_error;               \
+  udparse_type udparse;                                                 \
   d_get_number_of_children_type d_get_number_of_children;               \
   free_D_ParseTreeBelow_type free_D_ParseTreeBelow;                     \
   free_D_ParseNode_type free_D_ParseNode;                               \

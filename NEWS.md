@@ -1,5 +1,21 @@
 # dparser 1.3.1-15
 
+- `d_last_node_before_error()` (pointer-table slot 110, and a C-callable of the
+  package) returns the last parse node with text that the parser reached
+  before a syntax error, when called from inside `syntax_error_fn`, or `NULL`.
+  A caller that reports where a syntax error is no longer needs `Parser`,
+  `SNode`, `ZNode` or `PNode`, whose layout depends on `TRACK_PNODES` and on
+  the `serial` field below (nlmixr2/rxode2#1903); the location of the error is
+  `D_Parser::loc`, which is public.  A package that uses `dparserPtr.h` reads
+  the slot only when the table has it, so the pointer is `NULL` with an older
+  dparser; through `dparser.h` the first call raises an R error with a dparser
+  that does not register it, so such a package needs this dparser version.
+- `udparse()` is now in the pointer table (slot 111).  `dparserPtr.h` has
+  declared it since 1.3.1-14, but no slot or definition backed the declaration,
+  so a package that called it through that header failed to load with
+  `undefined symbol: udparse`.  Like slot 110 it is read only when the table has
+  it.  `test-ptr.R` now builds a package that defines the pointers with
+  `dparserPtrIni` and requires every pointer the header declares to be bound.
 - The installed `parse.h` now sets `USE_FREELISTS` and `TRACK_PNODES`, the
   switches the library is built with; before, only `src/Makevars` set them.
   `TRACK_PNODES` adds fields to `PNode` and `Parser`, so a package that

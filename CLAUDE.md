@@ -90,6 +90,8 @@ There are no vignettes. `Readme.Rmd` renders `Readme.md`.
 - `src/install.libs.R` -- copies the shared library and also installs
   every `src/*.h` into the package `include/` directory (this is what
   `dpIncludeDir()` points to and what `LinkingTo` uses).
+- A caller must not read `Parser`, `SNode`, `ZNode` or `PNode`: where a
+  syntax error is comes from `d_last_node_before_error()` and `D_Parser::loc`.
 - `src/parse.h` sets `USE_FREELISTS` and `TRACK_PNODES` for the library
   and for every `LinkingTo` package that includes it; `TRACK_PNODES`
   changes the `PNode`/`Parser` layout, so keep them in the header, not in
