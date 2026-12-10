@@ -215,8 +215,11 @@ test_that("ambiguous unary/binary parses agree across fresh R sessions", {
   txt <- "-a! * b + a ^ b ^ c + -a * b + c! ^ (a + b * c) * -b!"
   ref <- .priority_trees("priority-assoc.g", txt, "E", n = 10)
   expect_length(ref, 1L)
+  # dparse() has compiled parsers by now, so the toolchain is there and a
+  # failed install is a real failure
+  lib <- .priority_lib()
   for (i in 1:3) {
-    fresh <- .priority_tree_fresh("priority-assoc.g", txt, "E")
+    fresh <- .priority_tree_fresh("priority-assoc.g", txt, "E", lib)
     if (is.null(fresh)) {
       skip("could not run a fresh R session")
     }
