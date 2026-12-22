@@ -1,5 +1,8 @@
 # dparser 1.3.1-15
 
+- Parsing a long `(x)+` list, such as the statements of a large model, is
+  linear in its length instead of quadratic.  The parse tree is unchanged
+  (#86).
 - The installed `parse.h` now sets `USE_FREELISTS` and `TRACK_PNODES`, the
   switches the library is built with; before, only `src/Makevars` set them.
   `TRACK_PNODES` adds fields to `PNode` and `Parser`, so a package that

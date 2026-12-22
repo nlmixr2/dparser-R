@@ -1615,6 +1615,25 @@ static void fixup_internal_symbol(Parser *p, PNode *pn, int ichild) {
   } else if (n == 1) {
     ref_pn(child->children.v[0]);
     pn->children.v[ichild] = child->children.v[0];
+#ifndef USE_GC
+  } else if (ichild == 0 && child->refcount == 1 && child->children.v != child->children.e) {
+    /* First child, nobody else holds it, and its children vector is on the
+       heap (a long left-recursive `(x)+` list): append our other children to
+       its vector and take the vector over, instead of copying (and ref-ing)
+       every grandchild at each level. */
+    for (j = 1; j < pnn; j++) vec_add(&child->children, pn->children.v[j]);
+    vec_free(&pn->children);
+    pn->children = child->children;
+    child->children.n = 0;
+    child->children.v = NULL;
+  } else if (ichild == pnn - 1 && child->refcount == 1) {
+    /* Last child and nobody else holds it: take its children over without
+       touching them (a ref/unref pair per grandchild at every level of a long
+       `(x)+` list made the commit quadratic and cache-bound). */
+    pn->children.v[ichild] = child->children.v[0];
+    for (j = 1; j < n; j++) vec_add(&pn->children, child->children.v[j]);
+    child->children.n = 0;
+#endif
   } else {
     for (j = 0; j < n - 1; j++) /* expand children vector */
       vec_add(&pn->children, NULL);
@@ -1652,8 +1671,12 @@ static PNode *commit_tree(Parser *p, PNode *pn) {
     }
     if (fixup &&
         (fixup_ebnf ? is_symbol_internal_or_EBNF(p, pn->children.v[i]) : is_symbol_internal(p, pn->children.v[i]))) {
+      // The spliced-in children come from an already committed (and flat)
+      // child: step over them instead of visiting each again (a long
+      // `(x)+` list was quadratic).  With no children, revisit this slot.
+      uint nspliced = pn->children.v[i]->children.n;
       fixup_internal_symbol(p, pn, i);
-      i -= 1;
+      i += nspliced - 1;
       continue;
     }
   }
